@@ -208,3 +208,42 @@ def test_compute_rdepends_semantics() -> None:
     with pytest.raises(ValueError, match="must not be None"):
         standalone.compute_requiredby()
     assert set(standalone.compute_requiredby(db)) == {"consumer-direct"}
+
+
+def test_compute_rdepends_index_parity() -> None:
+    buf = build_sync_db(
+        [
+            {
+                "desc": {"NAME": ["a"], "VERSION": ["1.0-1"], "FILENAME": ["a"]},
+                "depends": {"PROVIDES": ["virt-a=1.0", "shared"], "DEPENDS": ["b>=2.0"]},
+            },
+            {
+                "desc": {"NAME": ["b"], "VERSION": ["1.0-1"], "FILENAME": ["b"]},
+                "depends": {
+                    "PROVIDES": ["virt-b"],
+                    "MAKEDEPENDS": ["virt-a"],
+                    "CHECKDEPENDS": ["shared"],
+                    "OPTDEPENDS": ["a: extra"],
+                },
+            },
+            {
+                "desc": {"NAME": ["c"], "VERSION": ["1.0-1"], "FILENAME": ["c"]},
+                "depends": {
+                    "DEPENDS": ["virt-a<9.0", "virt-b"],
+                    "MAKEDEPENDS": ["a"],
+                    "OPTDEPENDS": ["virt-b: opt"],
+                },
+            },
+            {
+                "desc": {"NAME": ["d"], "VERSION": ["1.0-1"], "FILENAME": ["d"]},
+                "depends": {"DEPENDS": ["shared"]},
+            },
+        ]
+    )
+    db = pacdb.Database("test", fileobj=buf)
+    all_pkgs = list(db)
+    for attr in ("depends", "makedepends", "checkdepends", "optdepends"):
+        for pkg in all_pkgs:
+            indexed = set(pkg.compute_rdepends(attr))
+            scanned = set(pkg.compute_rdepends(attr, all_pkgs))
+            assert indexed == scanned, (attr, pkg.name, indexed, scanned)

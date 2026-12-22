@@ -3,6 +3,7 @@ import os
 import re
 import tarfile
 import urllib.request
+from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from io import BytesIO
 from types import MappingProxyType
@@ -12,6 +13,18 @@ from .depends import Depends, _split_depends
 from .version import Version
 
 type _PackageEntry = dict[str, list[str]]
+
+_DEPEND_ATTRS: Mapping[str, str] = MappingProxyType(
+    {
+        "depends": "%DEPENDS%",
+        "makedepends": "%MAKEDEPENDS%",
+        "checkdepends": "%CHECKDEPENDS%",
+        "optdepends": "%OPTDEPENDS%",
+        "conflicts": "%CONFLICTS%",
+        "provides": "%PROVIDES%",
+        "replaces": "%REPLACES%",
+    }
+)
 
 
 class Database:
@@ -25,6 +38,7 @@ class Database:
         self.name = name
         self.url: str | None = None
         self.byname: dict[str, _PackageEntry] = {}
+        self._rdepends_index: dict[str, Mapping[str, frozenset[str]]] = {}
         packages: dict[str, list[tuple[str, bytes]]] = {}
         # Unfortunately, tarfile doesn't provide extensibility for transparent
         # decompression in the |* mode, so use :* here (and require seekable
@@ -61,6 +75,23 @@ class Database:
         if entry is not None:
             return Package(self, entry)
         return None
+
+    def _get_rdepends_index(self, dependattr: str) -> Mapping[str, frozenset[str]]:
+        cached = self._rdepends_index.get(dependattr)
+        if cached is not None:
+            return cached
+        key = _DEPEND_ATTRS[dependattr]
+        raw: dict[str, set[str]] = defaultdict(set)
+        for entry in self.byname.values():
+            raw_deps = entry.get(key)
+            if not raw_deps:
+                continue
+            pkg_name = entry["%NAME%"][0]
+            for dep_name in _split_depends(raw_deps):
+                raw[dep_name].add(pkg_name)
+        index = MappingProxyType({k: frozenset(v) for k, v in raw.items()})
+        self._rdepends_index[dependattr] = index
+        return index
 
     def __iter__(self) -> Iterator[Package]:
         return (Package(self, entry) for entry in self.byname.values())
@@ -295,7 +326,13 @@ class Package:
         db = db or self.db
         if not db:
             raise ValueError("One of db argument and self.db field must not be None")
-        ret: set[str] = set()
+        if self.db is not None and db is self.db and dependattr in _DEPEND_ATTRS:
+            index = self.db._get_rdepends_index(dependattr)
+            ret: set[str] = set(index.get(self.name, ()))
+            for prov_name in self.provides:
+                ret.update(index.get(prov_name, ()))
+            return list(ret)
+        ret = set()
         provs = self.provides.keys()
         for pkg in db:
             deps: Depends = getattr(pkg, dependattr)
