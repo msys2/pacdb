@@ -1,0 +1,69 @@
+minimum_prek_version = "0.6.0"
+
+[update]
+cooldown_days = 7
+freeze = true
+include_tags = "v*"
+exclude_tags = ["*-{alpha,beta,rc}*"]
+repos = {
+  "https://github.com/python-jsonschema/check-jsonschema" = { include_tags = "*" },
+  "https://github.com/astral-sh/uv-pre-commit" = { include_tags = "*" }
+}
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-merge-conflict" },
+  { id = "trailing-whitespace" },
+  { id = "end-of-file-fixer" },
+  { id = "mixed-line-ending" },
+  # { id = "check-json" },
+  # { id = "check-json5" },
+  { id = "check-toml" },
+  { id = "check-yaml" },
+]
+
+[[repos]]
+repo = "https://github.com/abravalheri/validate-pyproject"
+rev = "82d21874c3242e4dc27bb47641c996902ef64eef"  # frozen: v0.27
+hooks = [
+  { id = "validate-pyproject" },
+]
+
+[[repos]]
+repo = "https://github.com/python-jsonschema/check-jsonschema"
+rev = "5cd68003238a7d47422b94d96a5fa492667cc92c"  # frozen: 0.40.0
+hooks = [
+  { id = "check-github-workflows" },
+  # { id = "check-renovate", additional_dependencies = ['json5'] },
+]
+
+# zizmor detects security vulnerabilities in GitHub Actions workflows
+[[repos]]
+repo = "https://github.com/zizmorcore/zizmor-pre-commit"
+rev = "c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8"  # frozen: v1.33.1
+hooks = [
+  { id = "zizmor", args = ["--no-progress", "--fix=safe"] },
+]
+
+[[repos]]
+repo = "https://github.com/astral-sh/uv-pre-commit"
+rev = "9c045ec19dc98040ec6b39dc18b1939e9640187a"  # frozen: 0.14.0
+hooks = [
+  { id = "uv-lock" },
+]
+
+[[repos]]
+repo = "https://github.com/astral-sh/ruff-pre-commit"
+rev = "580f4ecf88124e8226fb96231fe92f115d14b339"  # frozen: v0.17.8
+hooks = [
+  { id = "ruff-check", args = ["--fix", "--exit-non-zero-on-fix"] },
+  { id = "ruff-format", types_or = ["python", "pyi", "jupyter", "markdown"] },
+]
+
+[[repos]]
+repo = "https://github.com/astral-sh/ty-pre-commit"
+rev = "f9a43c7988c5e69c3889462b567eafc3524a8f23"  # frozen: v1.5.0
+hooks = [
+  { id = "ty" },
+]
