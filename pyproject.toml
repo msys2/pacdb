@@ -1,19 +1,100 @@
 [project]
 name = "pacdb"
 version = "0.2.0"
-description = "Pure-python module to parse and read pacman sync dbs."
-authors = [{ name = "Jeremy Drake", email = "github@jdrake.com" }]
-requires-python = ">=3.9.0,<4"
+description = "Pure-Python module to parse and read pacman sync databases"
 readme = "README.md"
+requires-python = ">=3.14"
 license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Jeremy Drake", email = "github@jdrake.com" }]
+keywords = ["alpm", "archlinux", "database", "mingw", "msys2", "pacman"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Topic :: System :: Archiving :: Packaging",
+  "Topic :: System :: Software Distribution",
+  "Typing :: Typed",
+]
 dependencies = ["zstandard"]
 
 [project.urls]
-Repository = "https://github.com/msys2/pacdb"
+Homepage = "https://github.com/msys2/pacdb"
+Issues = "https://github.com/msys2/pacdb/issues"
+Source = "https://github.com/msys2/pacdb"
 
 [dependency-groups]
-dev = []
+dev = [
+  # Tests
+  "pytest>=9.2.0,<10",
+  # Linting
+  "ruff>=0.17.6,<1",
+  "ty>=1.3.0,<2",
+]
 
 [build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+exclude = [
+  ".github",
+  ".python-version",
+  "prek.toml",
+  "renovate.json5",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["pacdb"]
+
+[tool.pytest]
+# Automatically show extra test info
+addopts = ["-v"]
+minversion = "9.0"
+# Shared fakes/builders live next to the tests and are imported by plain module name.
+pythonpath = ["tests"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+src = [".", "tests"]
+
+[tool.ruff.lint]
+extend-select = [
+  "ANN",  # flake8 annotations
+  "B",  # flake8 bugbear
+  "PYI",  # flake8 pyi
+  "E",  # pycodestyle errors
+  "W",  # pycodestyle warnings
+  "F",  # pyflakes
+  "I",  # isort
+  "N",  # pep8 naming
+  "UP",  # pyupgrade
+  "RUF",  # ruff-specific rules
+]
+preview = true
+ignore = []
+unfixable = ["B"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.ty.rules]
+missing-type-argument = "error"
+possibly-unresolved-reference = "warn"
+
+[tool.uv]
+required-version = ">=0.13.0"
+# enable later, zstandard is fresh on 3.15
+# exclude-newer = "7 days"
+
+[[tool.uv.index]]
+name = "testpypi"
+url = "https://test.pypi.org/simple/"
+publish-url = "https://test.pypi.org/legacy/"
+explicit = true
