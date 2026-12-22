@@ -19,42 +19,6 @@ _PackageEntry = Dict[str, List[str]]
 _DEPENDRE = re.compile(r'([^<>=]+)(?:(<=|>=|<|>|=)(.*))?')
 
 
-class ExtTarFile(tarfile.TarFile):
-    """Until Python's tarfile gets zstd support, this class extends it with
-       zstd support
-    """
-
-    @classmethod
-    def zstdopen(cls, name, mode="r", fileobj=None, cctx=None, dctx=None, **kwargs):
-        """Open zstd compressed tar archive name for reading or writing.
-           Appending is not allowed.
-        """
-        if mode not in ("r", "w", "x"):
-            raise ValueError("mode must be 'r', 'w' or 'x'")
-
-        try:
-            from zstandard import ZstdError, open as zstdopen
-        except ImportError:
-            raise tarfile.CompressionError("zstandard module is not available") from None
-
-        fileobj = zstdopen(fileobj or name, mode+"b", cctx=cctx, dctx=dctx)
-
-        try:
-            t = cls.taropen(name, mode, fileobj, **kwargs)
-        except (ZstdError, EOFError) as e:
-            fileobj.close()
-            if mode == 'r':
-                raise tarfile.ReadError("not a zstd file") from e
-            raise
-        except:
-            fileobj.close()
-            raise
-        t._extfileobj = False
-        return t
-
-    OPEN_METH = {"zstd": "zstdopen", **tarfile.TarFile.OPEN_METH}
-
-
 class Version(object):
     ver: Optional[str]
     evr: Optional[Tuple[str, str, Optional[str]]]
@@ -290,7 +254,7 @@ class Database(object):
         # Unfortunately, tarfile doesn't provide exensiblity for transparent
         # decompression in the |* mode, so use :* here (and require seekable
         # fileobjs)
-        with ExtTarFile.open(name=filename, fileobj=fileobj, mode="r:*") as tar:
+        with tarfile.open(name=filename, fileobj=fileobj, mode="r:*") as tar:
             for info in tar:
                 package_name = info.name.split("/", 1)[0]
                 infofile = tar.extractfile(info)
@@ -377,7 +341,7 @@ class Package(object):
         # Unfortunately, tarfile doesn't provide exensiblity for transparent
         # decompression in the |* mode, so use :* here (and require seekable
         # fileobjs)
-        with ExtTarFile.open(name=filename, fileobj=fileobj, mode="r:*") as tar:
+        with tarfile.open(name=filename, fileobj=fileobj, mode="r:*") as tar:
             for info in tar:
                 if info.name == ".PKGINFO":
                     infofile = tar.extractfile(info)

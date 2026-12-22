@@ -20,7 +20,7 @@ classifiers = [
   "Topic :: System :: Software Distribution",
   "Typing :: Typed",
 ]
-dependencies = ["zstandard"]
+dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/msys2/pacdb"
