@@ -26,7 +26,7 @@ def test_depend_entry_splitting() -> None:
                     ],
                     "OPTDEPENDS": [
                         "optpkg: enables extra feature",
-                        "optver>=1.2: enables versioned feature",
+                        "optver>=1.2: with colon: inside desc",
                         "optplain",
                     ],
                 },
@@ -73,7 +73,7 @@ def test_depend_entry_splitting() -> None:
         "optver",
         ">=",
         "1.2",
-        "enables versioned feature",
+        "with colon: inside desc",
     )
 
     optplain = next(iter(optdeps["optplain"]))

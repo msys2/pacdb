@@ -1,33 +1,39 @@
 import re
-from collections import namedtuple
-from typing import Dict, List, Optional, Set
+from functools import cached_property
+from typing import NamedTuple
 
 from .version import Version
 
-_DEPENDRE = re.compile(r'([^<>=]+)(?:(<=|>=|<|>|=)(.*))?')
+_DEPENDRE = re.compile(r"([^<>=]+)(?:(<=|>=|<|>|=)(.*))?")
 
 
-class DependEntry(namedtuple('DependEntry', ['name', 'mod', 'version_str', 'desc'])):
-    _version: Optional[Version]
-
-    @property
-    def version(self) -> Optional[Version]:
-        if not hasattr(self, '_version'):
-            if self.version_str is not None:
-                self._version = Version(self.version_str)
-            else:
-                self._version = None
-        return self._version
+class _DependEntryBase(NamedTuple):
+    name: str
+    mod: str | None
+    version_str: str | None
+    desc: str | None
 
 
-Depends = Dict[str, Set[DependEntry]]
+class DependEntry(_DependEntryBase):
+    @cached_property
+    def version(self) -> Version | None:
+        if self.version_str is not None:
+            return Version(self.version_str)
+        return None
 
 
-def _split_depends(deps: List[str]) -> Depends:
+type Depends = dict[str, set[DependEntry]]
+
+
+def _split_depends(deps: list[str]) -> Depends:
     r: Depends = {}
     for d in deps:
-        e = d.rsplit(': ', 1)
+        e = d.split(": ", 1)
         desc = e[1] if len(e) > 1 else None
-        entry = DependEntry(*_DEPENDRE.fullmatch(e[0]).groups(), desc) # type: ignore
+        match = _DEPENDRE.fullmatch(e[0])
+        if match is None:
+            raise ValueError(f"Invalid dependency specification: {d!r}")
+        name, mod, version_str = match.groups()
+        entry = DependEntry(name, mod, version_str, desc)
         r.setdefault(entry.name, set()).add(entry)
     return r

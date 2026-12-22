@@ -62,7 +62,7 @@ def test_package_properties() -> None:
     assert pkg.filename == "pkg-a-1.2.3-4-x86_64.pkg.tar.zst"
     assert pkg.arch == "x86_64"
     assert pkg.base64_sig == "deadbeef"
-    assert pkg.builddate == datetime.datetime.fromtimestamp(ts, tz=datetime.UTC).replace(tzinfo=None)
+    assert pkg.builddate == datetime.datetime.fromtimestamp(ts, tz=datetime.UTC)
     assert pkg.desc == "Sample description"
     assert pkg.download_size == 1024
     assert pkg.size == 1024
