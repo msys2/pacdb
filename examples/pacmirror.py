@@ -2,25 +2,27 @@
 
 import argparse
 import os
-import pacdb
 import sys
-# TODO: urlretrieve seems quite slow... possibly because urllib doesn't do
-# persistent http connections.  investigate other libraries (requests?)
-from urllib.request import urlretrieve
 from urllib.error import HTTPError
 
-parser = argparse.ArgumentParser(description='Mirror packages from a pacman sync db')
-parser.add_argument('-e', '--repo', required=True, help='pacman repo name to mirror')
-parser.add_argument('-v', '--verbose', action='count', help='output additional information')
-parser.add_argument('url', help='source url')
-parser.add_argument('dir', help='destination dir')
+# TODO: urlretrieve seems quite slow... possibly because urllib doesn't do
+# persistent http connections. investigate other libraries (requests?)
+from urllib.request import urlretrieve
+
+import pacdb
+
+parser = argparse.ArgumentParser(description="Mirror packages from a pacman sync db")
+parser.add_argument("-e", "--repo", required=True, help="pacman repo name to mirror")
+parser.add_argument("-v", "--verbose", action="count", help="output additional information")
+parser.add_argument("url", help="source url")
+parser.add_argument("dir", help="destination dir")
 
 options = parser.parse_args()
 
 db = pacdb.Database.from_url(options.repo, options.url)
 
 
-def fetch_file(url, filename, expected_size=None):
+def fetch_file(url: str, filename: str, expected_size: int | None = None) -> None:
     fetch = True
     try:
         s = os.stat(filename)
@@ -33,17 +35,18 @@ def fetch_file(url, filename, expected_size=None):
             print(f"{url} -> {filename}", file=sys.stderr)
         urlretrieve(url, filename)
 
-files = set()
+
+files: set[str] = set()
 # unfortunately, I don't think there's any way to know the .tar.X extension,
 # so just get the straight .db and .files without the extra extensions
 for t in (".db", ".files"):
     files.add(options.repo + t)
-    url = "{}/{}".format(db.url, options.repo + t)
+    url = f"{db.url}/{options.repo + t}"
     filename = os.path.join(options.dir, options.repo + t)
     fetch_file(url, filename, -1)
     try:
-        url+=".sig"
-        filename+=".sig"
+        url += ".sig"
+        filename += ".sig"
         fetch_file(url, filename, -1)
         files.add(options.repo + t + ".sig")
     except HTTPError as e:
@@ -51,13 +54,14 @@ for t in (".db", ".files"):
             print(f"Warning: error retrieving {url}: {e}", file=sys.stderr)
 
 for pkg in db:
+    assert pkg.db is not None
     files.add(pkg.filename)
-    url = "{}/{}".format(pkg.db.url, pkg.filename)
+    url = f"{pkg.db.url}/{pkg.filename}"
     filename = os.path.join(options.dir, pkg.filename)
     fetch_file(url, filename, pkg.download_size)
     try:
-        url+=".sig"
-        filename+=".sig"
+        url += ".sig"
+        filename += ".sig"
         fetch_file(url, filename)
         files.add(pkg.filename + ".sig")
     except HTTPError as e:
@@ -70,4 +74,3 @@ if options.verbose and toremove:
 
 for f in toremove:
     os.unlink(os.path.join(options.dir, f))
-

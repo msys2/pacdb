@@ -12,4 +12,3 @@ for pkg in repo:
     deps = pkg.depends.keys() | pkg.makedepends.keys()
     if TOML in deps and TOMLI in deps:
         print(pkg.base)
-
