@@ -28,6 +28,8 @@ _DEPEND_ATTRS: Mapping[str, str] = MappingProxyType(
 
 
 class Database:
+    """Pacman sync database loaded from a local file or seekable file object."""
+
     def __init__(
         self,
         name: str,
@@ -61,6 +63,11 @@ class Database:
 
     @classmethod
     def from_url(cls, name: str, url: str, dbtype: str = "db") -> Self:
+        """Download and parse ``<url>/<name>.<dbtype>`` into memory.
+
+        Performs no timeout, retry, or caching; callers needing hardened downloads
+        should fetch the bytes themselves and pass a seekable ``fileobj`` to ``Database``.
+        """
         if not url.endswith("/"):
             url += "/"
         base_url = url
@@ -71,6 +78,7 @@ class Database:
         return db
 
     def get_pkg(self, pkgname: str) -> Package | None:
+        """Return the ``Package`` named ``pkgname``, or ``None`` if absent."""
         entry = self.byname.get(pkgname)
         if entry is not None:
             return Package(self, entry)
@@ -125,6 +133,8 @@ class Database:
 
 
 class Package:
+    """Metadata for a single pacman package from a ``Database`` or package archive."""
+
     def __init__(self, db: Database | None, entry: _PackageEntry) -> None:
         super().__init__()
         self._version: Version
@@ -137,6 +147,10 @@ class Package:
         filename: str | os.PathLike[str],
         fileobj: IO[bytes] | None = None,
     ) -> Self:
+        """Parse metadata and file list from a ``.pkg.tar.*`` archive.
+
+        The returned ``Package`` has ``db`` set to ``None``.
+        """
         files: set[str] = set()
         d: _PackageEntry | None = None
         # Unfortunately, tarfile doesn't provide extensibility for transparent
@@ -215,6 +229,7 @@ class Package:
 
     @property
     def base(self) -> str | None:
+        """Split-package base name, or ``None`` when ``%BASE%`` is absent (use ``name``)."""
         return self._get_single_entry("%BASE%")
 
     @property
@@ -223,6 +238,7 @@ class Package:
 
     @property
     def builddate(self) -> datetime.datetime | None:
+        """Package build timestamp as a timezone-aware UTC ``datetime``, or ``None``."""
         d = self._get_single_entry("%BUILDDATE%")
         if d is not None:
             return datetime.datetime.fromtimestamp(int(d), tz=datetime.UTC)
@@ -323,6 +339,13 @@ class Package:
         dependattr: str = "depends",
         db: Iterable[Package] | None = None,
     ) -> list[str]:
+        """Return names of packages in ``db`` (defaulting to ``self.db``) referencing this package.
+
+        Matches when ``self.name`` or any name in ``self.provides`` appears as a key in each
+        candidate's ``dependattr`` mapping; version constraints are intentionally ignored.
+        When ``db`` is ``self.db`` and ``dependattr`` is a standard dependency field, a lazy,
+        immutable reverse index on ``self.db`` is used (assuming ``byname`` is not mutated).
+        """
         db = db or self.db
         if not db:
             raise ValueError("One of db argument and self.db field must not be None")
@@ -342,9 +365,11 @@ class Package:
         return list(ret)
 
     def compute_optionalfor(self, db: Iterable[Package] | None = None) -> list[str]:
+        """Return names of packages listing this package (or its provides) in ``optdepends``."""
         return self.compute_rdepends("optdepends", db)
 
     def compute_requiredby(self, db: Iterable[Package] | None = None) -> list[str]:
+        """Return names of packages listing this package (or its provides) in ``depends``."""
         return self.compute_rdepends("depends", db)
 
     _PKGINFO_MAPPING: ClassVar[Mapping[str, str]] = MappingProxyType(
@@ -372,8 +397,10 @@ class Package:
 
 
 def mingw_db_by_name(name: str, dbtype: str = "db") -> Database:
+    """Download an MSYS2 mingw sync database (e.g. ``"ucrt64"``, ``"clang64"``)."""
     return Database.from_url(name, f"https://mirror.msys2.org/mingw/{name}", dbtype)
 
 
 def msys_db_by_arch(arch: str = "x86_64", dbtype: str = "db") -> Database:
+    """Download an MSYS2 runtime sync database for ``arch``."""
     return Database.from_url("msys", f"https://mirror.msys2.org/msys/{arch}", dbtype)

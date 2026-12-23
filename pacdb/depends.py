@@ -15,8 +15,11 @@ class _DependEntryBase(NamedTuple):
 
 
 class DependEntry(_DependEntryBase):
+    """Parsed dependency entry with optional version constraint and description."""
+
     @cached_property
     def version(self) -> Version | None:
+        """Parsed ``Version`` for ``version_str``, or ``None`` when unversioned."""
         if self.version_str is not None:
             return Version(self.version_str)
         return None

@@ -15,6 +15,8 @@ class _ExtentType(enum.Enum):
 
 
 class Version:
+    """Pacman package version supporting Arch (``:``) and MSYS2 (``~``) epoch separators."""
+
     ver: str | None
     evr: tuple[str, str, str | None] | None
 
@@ -117,6 +119,7 @@ class Version:
         return 0
 
     def vercmp(self, other: Self | Version | str | None) -> int:
+        """Compare this version to ``other``, returning ``-1``, ``0``, or ``1``."""
         if isinstance(other, Version):
             if self.ver == other.ver:
                 return 0
@@ -176,6 +179,7 @@ class Version:
         return hash(self.canonicalize())
 
     def canonicalize(self, epochsep: str = ":") -> str | None:
+        """Return a normalized version string using ``epochsep``, or ``None`` if unset."""
         if self.evr is None:
             return None
 
@@ -198,4 +202,5 @@ class Version:
 
 
 def vercmp(v1: str, v2: str) -> int:
+    """Compare two pacman version strings, returning ``-1``, ``0``, or ``1``."""
     return Version(v1).vercmp(v2)
