@@ -41,13 +41,15 @@ class Package:
     @classmethod
     def from_file(
         cls,
-        filename: str | os.PathLike[str],
+        filename: str | os.PathLike[str] | None = None,
         fileobj: IO[bytes] | None = None,
     ) -> Self:
         """Parse metadata and file list from a ``.pkg.tar.*`` archive.
 
         The returned ``Package`` has ``db`` set to ``None``.
         """
+        if filename is None and fileobj is None:
+            raise ValueError("One of filename and fileobj must not be None")
         files: set[str] = set()
         d: _PackageEntry | None = None
         # Unfortunately, tarfile doesn't provide extensibility for transparent
@@ -60,7 +62,7 @@ class Package:
                     if infofile is None:
                         raise RuntimeError("Unable to extract .PKGINFO from package")
                     with infofile:
-                        d = {"%FILENAME%": [os.path.basename(filename)]}
+                        d = {"%FILENAME%": [os.path.basename(filename)]} if filename is not None else {}
                         for raw_line in infofile.read().decode("utf-8").splitlines():
                             line = raw_line.strip()
                             if line.startswith("#"):
@@ -74,7 +76,7 @@ class Package:
                         files.add(info.name + "/")
                     else:
                         files.add(info.name)
-        if not d:
+        if d is None:
             raise RuntimeError("No .PKGINFO file in package")
 
         d["%FILES%"] = sorted(files)
@@ -243,8 +245,9 @@ class Package:
         When ``db`` is ``self.db`` and ``dependattr`` is a standard dependency field, a lazy,
         immutable reverse index on ``self.db`` is used (assuming ``byname`` is not mutated).
         """
-        db = db or self.db
-        if not db:
+        if db is None:
+            db = self.db
+        if db is None:
             raise ValueError("One of db argument and self.db field must not be None")
         if self.db is not None and db is self.db and dependattr in _DEPEND_ATTRS:
             index = self.db._get_rdepends_index(dependattr)
