@@ -4,9 +4,10 @@ import datetime
 import os
 import re
 import tarfile
+import warnings
 from collections.abc import Iterable, Mapping
 from types import MappingProxyType
-from typing import IO, TYPE_CHECKING, ClassVar, Self
+from typing import IO, TYPE_CHECKING, ClassVar, Literal, Self
 
 from .depends import Depends, _split_depends
 from .version import Version
@@ -15,6 +16,15 @@ if TYPE_CHECKING:
     from .database import Database
 
 type _PackageEntry = dict[str, list[str]]
+type DependKind = Literal[
+    "depends",
+    "makedepends",
+    "checkdepends",
+    "optdepends",
+    "conflicts",
+    "provides",
+    "replaces",
+]
 
 _DEPEND_ATTRS: Mapping[str, str] = MappingProxyType(
     {
@@ -132,16 +142,29 @@ class Package:
         return self._get_single_entry("%BASE%")
 
     @property
-    def base64_sig(self) -> str | None:
+    def signature(self) -> str | None:
+        """Base64-encoded PGP signature (``%PGPSIG%``), or ``None``."""
         return self._get_single_entry("%PGPSIG%")
 
     @property
-    def builddate(self) -> datetime.datetime | None:
+    @warnings.deprecated("Use signature instead; will be removed in 1.0.0.")
+    def base64_sig(self) -> str | None:
+        """Deprecated alias for :attr:`signature`."""
+        return self.signature
+
+    @property
+    def build_date(self) -> datetime.datetime | None:
         """Package build timestamp as a timezone-aware UTC ``datetime``, or ``None``."""
         d = self._get_single_entry("%BUILDDATE%")
         if d is not None:
             return datetime.datetime.fromtimestamp(int(d), tz=datetime.UTC)
         return None
+
+    @property
+    @warnings.deprecated("Use build_date instead; will be removed in 1.0.0.")
+    def builddate(self) -> datetime.datetime | None:
+        """Deprecated alias for :attr:`build_date`."""
+        return self.build_date
 
     @property
     def checkdepends(self) -> Depends:
@@ -156,8 +179,15 @@ class Package:
         return _split_depends(self._get_list_entry("%DEPENDS%"))
 
     @property
-    def desc(self) -> str | None:
+    def description(self) -> str | None:
+        """Package description (``%DESC%``), or ``None``."""
         return self._get_single_entry("%DESC%")
+
+    @property
+    @warnings.deprecated("Use description instead; will be removed in 1.0.0.")
+    def desc(self) -> str | None:
+        """Deprecated alias for :attr:`description`."""
+        return self.description
 
     @property
     def download_size(self) -> int | None:
@@ -165,6 +195,12 @@ class Package:
         if d is not None:
             return int(d)
         return None
+
+    @property
+    @warnings.deprecated("Use download_size instead; will be removed in 1.0.0.")
+    def size(self) -> int | None:
+        """Deprecated alias for :attr:`download_size`."""
+        return self.download_size
 
     @property
     def filename(self) -> str:
@@ -179,11 +215,18 @@ class Package:
         return self._get_list_entry("%GROUPS%")
 
     @property
-    def isize(self) -> int | None:
+    def installed_size(self) -> int | None:
+        """Installed package size in bytes (``%ISIZE%``), or ``None``."""
         d = self._get_single_entry("%ISIZE%")
         if d is not None:
             return int(d)
         return None
+
+    @property
+    @warnings.deprecated("Use installed_size instead; will be removed in 1.0.0.")
+    def isize(self) -> int | None:
+        """Deprecated alias for :attr:`installed_size`."""
+        return self.installed_size
 
     @property
     def licenses(self) -> list[str]:
@@ -221,8 +264,6 @@ class Package:
     def sha256sum(self) -> str | None:
         return self._get_single_entry("%SHA256SUM%")
 
-    size = download_size
-
     @property
     def url(self) -> str | None:
         return self._get_single_entry("%URL%")
@@ -233,24 +274,24 @@ class Package:
             self._version = Version(self._entry["%VERSION%"][0])
         return self._version
 
-    def compute_rdepends(
+    def reverse_depends(
         self,
-        dependattr: str = "depends",
+        kind: DependKind = "depends",
         db: Iterable[Package] | None = None,
     ) -> list[str]:
         """Return names of packages in ``db`` (defaulting to ``self.db``) referencing this package.
 
         Matches when ``self.name`` or any name in ``self.provides`` appears as a key in each
-        candidate's ``dependattr`` mapping; version constraints are intentionally ignored.
-        When ``db`` is ``self.db`` and ``dependattr`` is a standard dependency field, a lazy,
-        immutable reverse index on ``self.db`` is used (assuming ``byname`` is not mutated).
+        candidate's ``kind`` mapping; version constraints are intentionally ignored.
+        When ``db`` is ``self.db`` and ``kind`` is a standard dependency field, a lazy,
+        immutable reverse index on ``self.db`` is used (assuming ``by_name`` is not mutated).
         """
         if db is None:
             db = self.db
         if db is None:
             raise ValueError("One of db argument and self.db field must not be None")
-        if self.db is not None and db is self.db and dependattr in _DEPEND_ATTRS:
-            index = self.db._get_rdepends_index(dependattr)
+        if self.db is not None and db is self.db and kind in _DEPEND_ATTRS:
+            index = self.db._get_rdepends_index(kind)
             ret: set[str] = set(index.get(self.name, ()))
             for prov_name in self.provides:
                 ret.update(index.get(prov_name, ()))
@@ -258,19 +299,38 @@ class Package:
         ret = set()
         provs = self.provides.keys()
         for pkg in db:
-            deps: Depends = getattr(pkg, dependattr)
+            deps: Depends = getattr(pkg, kind)
             if self.name in deps or not provs.isdisjoint(deps.keys()):
                 # TODO: check version?
                 ret.add(pkg.name)
         return list(ret)
 
-    def compute_optionalfor(self, db: Iterable[Package] | None = None) -> list[str]:
-        """Return names of packages listing this package (or its provides) in ``optdepends``."""
-        return self.compute_rdepends("optdepends", db)
+    @warnings.deprecated("Use reverse_depends() instead; will be removed in 1.0.0.")
+    def compute_rdepends(
+        self,
+        dependattr: DependKind = "depends",
+        db: Iterable[Package] | None = None,
+    ) -> list[str]:
+        """Deprecated alias for :meth:`reverse_depends`."""
+        return self.reverse_depends(dependattr, db)
 
-    def compute_requiredby(self, db: Iterable[Package] | None = None) -> list[str]:
+    def optional_for(self, db: Iterable[Package] | None = None) -> list[str]:
+        """Return names of packages listing this package (or its provides) in ``optdepends``."""
+        return self.reverse_depends("optdepends", db)
+
+    @warnings.deprecated("Use optional_for() instead; will be removed in 1.0.0.")
+    def compute_optionalfor(self, db: Iterable[Package] | None = None) -> list[str]:
+        """Deprecated alias for :meth:`optional_for`."""
+        return self.optional_for(db)
+
+    def required_by(self, db: Iterable[Package] | None = None) -> list[str]:
         """Return names of packages listing this package (or its provides) in ``depends``."""
-        return self.compute_rdepends("depends", db)
+        return self.reverse_depends("depends", db)
+
+    @warnings.deprecated("Use required_by() instead; will be removed in 1.0.0.")
+    def compute_requiredby(self, db: Iterable[Package] | None = None) -> list[str]:
+        """Deprecated alias for :meth:`required_by`."""
+        return self.required_by(db)
 
     _PKGINFO_MAPPING: ClassVar[Mapping[str, str]] = MappingProxyType(
         {

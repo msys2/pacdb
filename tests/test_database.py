@@ -51,10 +51,10 @@ def test_load_sync_db_from_fileobj(compression: Compression) -> None:
     assert db.name == "mingw64"
     assert db.url is None
     assert len(db) == 2
-    assert set(db.byname) == {"libfoo", "bar"}
+    assert set(db.by_name) == {"libfoo", "bar"}
     assert "mingw64" in repr(db)
 
-    foo = db.get_pkg("libfoo")
+    foo = db.get_package("libfoo")
     assert foo is not None
     assert foo.name == "libfoo"
     assert foo.base == "foo"
@@ -62,12 +62,12 @@ def test_load_sync_db_from_fileobj(compression: Compression) -> None:
     assert foo.files == ["usr/", "usr/lib/", "usr/lib/libfoo.so"]
     assert foo.db is db
 
-    bar = db.get_pkg("bar")
+    bar = db.get_package("bar")
     assert bar is not None
     assert bar.base is None
     assert bar.files == []
 
-    assert db.get_pkg("missing") is None
+    assert db.get_package("missing") is None
     assert "libfoo" in db
     assert foo in db
     assert "missing" not in db
@@ -78,8 +78,8 @@ def test_load_sync_db_from_filename(tmp_path: Path) -> None:
     db_path = write_sync_db(tmp_path / "ucrt64.files", SAMPLE_PACKAGES, compression="zst")
     db = pacdb.Database("ucrt64", filename=db_path)
 
-    assert set(db.byname) == {"libfoo", "bar"}
-    pkg = db.get_pkg("libfoo")
+    assert set(db.by_name) == {"libfoo", "bar"}
+    pkg = db.get_package("libfoo")
     assert pkg is not None
     assert pkg.files == ["usr/", "usr/lib/", "usr/lib/libfoo.so"]
 
@@ -89,7 +89,7 @@ def test_load_zstd_sync_db_without_zstandard_module(monkeypatch: pytest.MonkeyPa
     buf = build_sync_db(SAMPLE_PACKAGES, compression="zst")
     db = pacdb.Database("ucrt64", fileobj=buf)
 
-    assert set(db.byname) == {"libfoo", "bar"}
+    assert set(db.by_name) == {"libfoo", "bar"}
 
 
 def test_corrupt_sync_db_raises_read_error() -> None:
@@ -119,7 +119,7 @@ def test_from_url_normalizes_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(request, "urlopen", fake_urlopen)
 
-    db = pacdb.Database.from_url("ucrt64", "https://mirror.example.org/mingw/ucrt64", dbtype="files")
+    db = pacdb.Database.from_url("ucrt64", "https://mirror.example.org/mingw/ucrt64", db_type="files")
     assert requested == ["https://mirror.example.org/mingw/ucrt64/ucrt64.files"]
     assert db.url == "https://mirror.example.org/mingw/ucrt64/"
     assert "libfoo" in db
@@ -128,14 +128,14 @@ def test_from_url_normalizes_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_msys2_helper_urls(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[str, str, str]] = []
 
-    def fake_from_url(cls: type[pacdb.Database], name: str, url: str, dbtype: str = "db") -> pacdb.Database:
-        calls.append((name, url, dbtype))
+    def fake_from_url(cls: type[pacdb.Database], name: str, url: str, db_type: str = "db") -> pacdb.Database:
+        calls.append((name, url, db_type))
         return cls(name, fileobj=build_sync_db(SAMPLE_PACKAGES, compression="zst"))
 
     monkeypatch.setattr(pacdb.Database, "from_url", classmethod(fake_from_url))
 
-    pacdb.mingw_db_by_name("clang64", "files")
-    pacdb.msys_db_by_arch("x86_64", "files")
+    pacdb.fetch_mingw_db("clang64", "files")
+    pacdb.fetch_msys_db("x86_64", "files")
 
     assert calls == [
         ("clang64", "https://mirror.msys2.org/mingw/clang64", "files"),

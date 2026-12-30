@@ -8,10 +8,10 @@ import pacdb
 class VerCmpTest(unittest.TestCase):
     def _runtest(self, ver1: str, ver2: str, exp: int) -> None:
         with self.subTest("forward", ver1=ver1, ver2=ver2, exp=exp):
-            self.assertEqual(pacdb.vercmp(ver1, ver2), exp)
+            self.assertEqual(pacdb.compare_versions(ver1, ver2), exp)
             # and run its mirror case just to be sure
         with self.subTest("reverse", ver1=ver1, ver2=ver2, exp=exp):
-            self.assertEqual(pacdb.vercmp(ver2, ver1), -exp)
+            self.assertEqual(pacdb.compare_versions(ver2, ver1), -exp)
 
     # all similar length, no pkgrel
     def test_similarlength(self) -> None:

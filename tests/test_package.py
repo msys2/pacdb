@@ -51,7 +51,7 @@ def test_package_properties() -> None:
         ]
     )
     db = pacdb.Database("test", fileobj=buf)
-    pkg = db.get_pkg("pkg-a")
+    pkg = db.get_package("pkg-a")
     assert pkg is not None
 
     assert pkg.name == "pkg-a"
@@ -61,12 +61,11 @@ def test_package_properties() -> None:
     assert "pkg-a-1.2.3-4" in repr(pkg)
     assert pkg.filename == "pkg-a-1.2.3-4-x86_64.pkg.tar.zst"
     assert pkg.arch == "x86_64"
-    assert pkg.base64_sig == "deadbeef"
-    assert pkg.builddate == datetime.datetime.fromtimestamp(ts, tz=datetime.UTC)
-    assert pkg.desc == "Sample description"
+    assert pkg.signature == "deadbeef"
+    assert pkg.build_date == datetime.datetime.fromtimestamp(ts, tz=datetime.UTC)
+    assert pkg.description == "Sample description"
     assert pkg.download_size == 1024
-    assert pkg.size == 1024
-    assert pkg.isize == 4096
+    assert pkg.installed_size == 4096
     assert pkg.groups == ["grp1", "grp2"]
     assert pkg.licenses == ["MIT"]
     assert pkg.md5sum == "abc"
@@ -114,9 +113,9 @@ def test_package_from_file_zstd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     assert pkg.base == "demo-base"
     assert pkg.filename == "demo-1.0-1-x86_64.pkg.tar.zst"
     assert pkg.version == pacdb.Version("1.0-1")
-    assert pkg.desc == "multi space desc"
+    assert pkg.description == "multi space desc"
     assert pkg.arch == "x86_64"
-    assert pkg.isize == 2048
+    assert pkg.installed_size == 2048
     assert set(pkg.depends) == {"dep-a", "dep-b"}
     assert set(pkg.makedepends) == {"mk-a"}
     assert set(pkg.provides) == {"demo-virtual"}
@@ -144,7 +143,7 @@ def test_package_ordering_equality_and_hashing() -> None:
     buf.seek(0)
     db2 = pacdb.Database("db2", fileobj=buf)
 
-    a1_a = db1.get_pkg("a")
+    a1_a = db1.get_package("a")
     assert a1_a is not None
     # Construct separate Package entries with same name/version vs newer version.
     p_a1 = pacdb.Package(db1, {"%NAME%": ["a"], "%VERSION%": ["1.0-1"], "%FILENAME%": ["a1"]})
@@ -194,20 +193,20 @@ def test_compute_rdepends_semantics() -> None:
         ]
     )
     db = pacdb.Database("test", fileobj=buf)
-    libcore = db.get_pkg("libcore")
+    libcore = db.get_package("libcore")
     assert libcore is not None
 
-    assert set(libcore.compute_requiredby()) == {"consumer-direct", "consumer-prov"}
-    assert set(libcore.compute_rdepends("makedepends")) == {"consumer-make"}
-    assert set(libcore.compute_optionalfor()) == {"consumer-opt"}
+    assert set(libcore.required_by()) == {"consumer-direct", "consumer-prov"}
+    assert set(libcore.reverse_depends("makedepends")) == {"consumer-make"}
+    assert set(libcore.optional_for()) == {"consumer-opt"}
 
     subset = [p for p in db if p.name in {"consumer-direct", "unrelated"}]
-    assert set(libcore.compute_requiredby(subset)) == {"consumer-direct"}
+    assert set(libcore.required_by(subset)) == {"consumer-direct"}
 
     standalone = pacdb.Package(None, {"%NAME%": ["libcore"], "%VERSION%": ["1.0-1"], "%FILENAME%": ["libcore"]})
     with pytest.raises(ValueError, match="must not be None"):
-        standalone.compute_requiredby()
-    assert set(standalone.compute_requiredby(db)) == {"consumer-direct"}
+        standalone.required_by()
+    assert set(standalone.required_by(db)) == {"consumer-direct"}
 
 
 def test_compute_rdepends_index_parity() -> None:
@@ -242,10 +241,11 @@ def test_compute_rdepends_index_parity() -> None:
     )
     db = pacdb.Database("test", fileobj=buf)
     all_pkgs = list(db)
-    for attr in ("depends", "makedepends", "checkdepends", "optdepends"):
+    kinds: tuple[pacdb.DependKind, ...] = ("depends", "makedepends", "checkdepends", "optdepends")
+    for attr in kinds:
         for pkg in all_pkgs:
-            indexed = set(pkg.compute_rdepends(attr))
-            scanned = set(pkg.compute_rdepends(attr, all_pkgs))
+            indexed = set(pkg.reverse_depends(attr))
+            scanned = set(pkg.reverse_depends(attr, all_pkgs))
             assert indexed == scanned, (attr, pkg.name, indexed, scanned)
 
 
@@ -271,10 +271,11 @@ def test_compute_rdepends_other_fields_and_invalid_attr() -> None:
         ]
     )
     db = pacdb.Database("test", fileobj=buf)
-    base = db.get_pkg("base")
+    base = db.get_package("base")
     assert base is not None
-    for attr in ("conflicts", "provides", "replaces"):
-        assert base.compute_rdepends(attr) == ["alt"]
+    other_kinds: tuple[pacdb.DependKind, ...] = ("conflicts", "provides", "replaces")
+    for attr in other_kinds:
+        assert base.reverse_depends(attr) == ["alt"]
 
     with pytest.raises(AttributeError):
-        base.compute_rdepends("not_a_field")
+        base.reverse_depends("not_a_field")  # ty: ignore[invalid-argument-type]

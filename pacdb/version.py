@@ -1,5 +1,6 @@
 import enum
 import re
+import warnings
 from collections.abc import Iterator
 from itertools import zip_longest
 from typing import Self
@@ -77,7 +78,7 @@ class Version:
             yield (current, current_type)
 
     @classmethod
-    def _rpmvercmp(cls, v1: str, v2: str) -> int:
+    def _compare_segment(cls, v1: str, v2: str) -> int:
         def cmp(a: int, b: int) -> int:
             return (a > b) - (a < b)
 
@@ -118,7 +119,7 @@ class Version:
 
         return 0
 
-    def vercmp(self, other: Self | Version | str | None) -> int:
+    def compare(self, other: Self | Version | str | None) -> int:
         """Compare this version to ``other``, returning ``-1``, ``0``, or ``1``."""
         if isinstance(other, Version):
             if self.ver == other.ver:
@@ -139,38 +140,43 @@ class Version:
         if other.evr is None:
             return 1
 
-        ret = self._rpmvercmp(self.evr[0], other.evr[0])
+        ret = self._compare_segment(self.evr[0], other.evr[0])
         if ret == 0:
-            ret = self._rpmvercmp(self.evr[1], other.evr[1])
+            ret = self._compare_segment(self.evr[1], other.evr[1])
             if ret == 0 and self.evr[2] is not None and other.evr[2] is not None:
-                ret = self._rpmvercmp(self.evr[2], other.evr[2])
+                ret = self._compare_segment(self.evr[2], other.evr[2])
 
         return ret
+
+    @warnings.deprecated("Use compare() instead; will be removed in 1.0.0.")
+    def vercmp(self, other: Self | Version | str | None) -> int:
+        """Deprecated alias for :meth:`compare`."""
+        return self.compare(other)
 
     def __lt__(self, other: object) -> bool:
         if not isinstance(other, (str, Version, type(None))):
             return NotImplemented
-        return self.vercmp(other) < 0
+        return self.compare(other) < 0
 
     def __le__(self, other: object) -> bool:
         if not isinstance(other, (str, Version, type(None))):
             return NotImplemented
-        return self.vercmp(other) <= 0
+        return self.compare(other) <= 0
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, (str, Version, type(None))):
             return NotImplemented
-        return self.vercmp(other) == 0
+        return self.compare(other) == 0
 
     def __gt__(self, other: object) -> bool:
         if not isinstance(other, (str, Version, type(None))):
             return NotImplemented
-        return self.vercmp(other) > 0
+        return self.compare(other) > 0
 
     def __ge__(self, other: object) -> bool:
         if not isinstance(other, (str, Version, type(None))):
             return NotImplemented
-        return self.vercmp(other) >= 0
+        return self.compare(other) >= 0
 
     def __bool__(self) -> bool:
         return self.evr is not None
@@ -205,6 +211,12 @@ class Version:
         return v
 
 
-def vercmp(v1: str, v2: str) -> int:
+def compare_versions(v1: str, v2: str) -> int:
     """Compare two pacman version strings, returning ``-1``, ``0``, or ``1``."""
-    return Version(v1).vercmp(v2)
+    return Version(v1).compare(v2)
+
+
+@warnings.deprecated("Use compare_versions() instead; will be removed in 1.0.0.")
+def vercmp(v1: str, v2: str) -> int:
+    """Deprecated alias for :func:`compare_versions`."""
+    return compare_versions(v1, v2)

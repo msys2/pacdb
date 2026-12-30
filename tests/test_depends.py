@@ -36,7 +36,7 @@ def test_depend_entry_splitting() -> None:
         ]
     )
     db = pacdb.Database("test", fileobj=buf)
-    pkg = db.get_pkg("app")
+    pkg = db.get_package("app")
     assert pkg is not None
 
     deps = pkg.depends
@@ -44,6 +44,8 @@ def test_depend_entry_splitting() -> None:
 
     plain = next(iter(deps["plain"]))
     assert (plain.name, plain.mod, plain.version_str, plain.desc) == ("plain", None, None, None)
+    assert plain.operator is None
+    assert plain.description is None
     assert plain.version is None
     # Accessing cached property a second time returns the same result.
     assert plain.version is None
@@ -58,6 +60,8 @@ def test_depend_entry_splitting() -> None:
     for name, (mod, ver_str) in expected.items():
         entry = next(iter(deps[name]))
         assert (entry.name, entry.mod, entry.version_str, entry.desc) == (name, mod, ver_str, None)
+        assert entry.operator == mod
+        assert entry.description is None
         assert entry.version == pacdb.Version(ver_str)
         assert entry.version is entry.version
 
@@ -69,6 +73,7 @@ def test_depend_entry_splitting() -> None:
         None,
         "enables extra feature",
     )
+    assert optpkg.description == "enables extra feature"
 
     optver = next(iter(optdeps["optver"]))
     assert (optver.name, optver.mod, optver.version_str, optver.desc) == (
@@ -103,7 +108,7 @@ def test_duplicate_dependency_names_grouped() -> None:
         ]
     )
     db = pacdb.Database("test", fileobj=buf)
-    pkg = db.get_pkg("app")
+    pkg = db.get_package("app")
     assert pkg is not None
 
     entries = pkg.depends["libfoo"]

@@ -17,6 +17,16 @@ class _DependEntryBase(NamedTuple):
 class DependEntry(_DependEntryBase):
     """Parsed dependency entry with optional version constraint and description."""
 
+    @property
+    def operator(self) -> str | None:
+        """Version comparison operator (``<=``, ``>=``, ``<``, ``>``, ``=``), or ``None``."""
+        return self.mod
+
+    @property
+    def description(self) -> str | None:
+        """Optional dependency description (for ``optdepends``), or ``None``."""
+        return self.desc
+
     @cached_property
     def version(self) -> Version | None:
         """Parsed ``Version`` for ``version_str``, or ``None`` when unversioned."""
