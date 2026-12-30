@@ -135,3 +135,27 @@ def test_version_misc_behavior() -> None:
         _ = v1 > 123
     with pytest.raises(TypeError):
         _ = v1 >= 123
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "expected"),
+    [
+        ("00:1.0-1", "1.0-1", "1.0-1"),
+        ("00~1.0-1", "1.0-1", "1.0-1"),
+        ("01:1.0-1", "1:1.0-1", "1:1.0-1"),
+        ("1.0-1.01", "1.0-1.1", "1.0-1.1"),
+        ("1.0-1_01", "1.0-1.1", "1.0-1.1"),
+        ("1.0-00", "1.0-0", "1.0-0"),
+        (":1.0-1", "1.0-1", "1.0-1"),
+        ("~1.0-1", "1.0-1", "1.0-1"),
+    ],
+)
+def test_version_canonicalize_hash_and_empty_epoch(a: str, b: str, expected: str) -> None:
+    va, vb = pacdb.Version(a), pacdb.Version(b)
+    assert va == vb
+    assert va.canonicalize() == expected
+    assert vb.canonicalize() == expected
+    assert hash(va) == hash(vb)
+    sentinel = pacdb.Version("999.0")
+    assert vb in {va, sentinel}
+    assert va in {vb, sentinel}

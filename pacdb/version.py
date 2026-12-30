@@ -30,7 +30,7 @@ class Version:
             self.ver = ver
             m = re.split(r"(\D)", ver, maxsplit=1)
             if len(m) == 3 and m[1] in EPOCH_SEPS:
-                e = m[0]
+                e = m[0] or "0"
                 ver = m[2]
             else:
                 e = "0"
@@ -178,25 +178,29 @@ class Version:
     def __hash__(self) -> int:
         return hash(self.canonicalize())
 
+    @classmethod
+    def _canonicalize_part(cls, part: str) -> str:
+        out = ""
+        for p, t in cls._parse(part):
+            if t is _ExtentType.OTHER:
+                out += "."
+            elif t is _ExtentType.DIGIT:
+                out += p.lstrip("0") or "0"
+            else:
+                out += p
+        return out
+
     def canonicalize(self, epochsep: str = ":") -> str | None:
         """Return a normalized version string using ``epochsep``, or ``None`` if unset."""
         if self.evr is None:
             return None
 
-        v = ""
-        if self.evr[0] != "0":
-            v = self.evr[0].lstrip("0") + epochsep
-
-        for p, t in self._parse(self.evr[1]):
-            if t is _ExtentType.OTHER:
-                v += "."
-            elif t is _ExtentType.DIGIT:
-                v += p.lstrip("0") or "0"
-            else:
-                v += p
+        epoch = self.evr[0].lstrip("0")
+        v = epoch + epochsep if epoch else ""
+        v += self._canonicalize_part(self.evr[1])
 
         if self.evr[2] is not None:
-            v += "-" + (self.evr[2].lstrip("0") or "0")
+            v += "-" + self._canonicalize_part(self.evr[2])
 
         return v
 
