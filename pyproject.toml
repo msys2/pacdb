@@ -1,6 +1,6 @@
 [project]
 name = "pacdb"
-version = "0.2.0"
+version = "0.3.0"
 description = "Pure-Python module to parse and read pacman sync databases"
 readme = "README.md"
 requires-python = ">=3.14"
