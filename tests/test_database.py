@@ -50,6 +50,7 @@ def test_load_sync_db_from_fileobj(compression: Compression) -> None:
 
     assert db.name == "mingw64"
     assert db.url is None
+    assert len(db) == 2
     assert set(db.byname) == {"libfoo", "bar"}
     assert "mingw64" in repr(db)
 
@@ -140,3 +141,14 @@ def test_msys2_helper_urls(monkeypatch: pytest.MonkeyPatch) -> None:
         ("clang64", "https://mirror.msys2.org/mingw/clang64", "files"),
         ("msys", "https://mirror.msys2.org/msys/x86_64", "files"),
     ]
+
+
+def test_parse_desc_edge_cases() -> None:
+    raw = "%NAME%\nfoo\n\n%GROUPS%\ng1\ng2\n\n%EMPTY%\n\n%TRAILING%\nlast"
+    parsed = pacdb.Database._parse_desc(raw)
+    assert parsed == {
+        "%NAME%": ["foo"],
+        "%GROUPS%": ["g1", "g2"],
+        "%EMPTY%": [],
+        "%TRAILING%": ["last"],
+    }

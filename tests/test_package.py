@@ -247,3 +247,34 @@ def test_compute_rdepends_index_parity() -> None:
             indexed = set(pkg.compute_rdepends(attr))
             scanned = set(pkg.compute_rdepends(attr, all_pkgs))
             assert indexed == scanned, (attr, pkg.name, indexed, scanned)
+
+
+def test_package_from_file_fileobj_only() -> None:
+    archive = build_package_archive([("pkgname", "stream-pkg"), ("pkgver", "1.0-1")], compression="zst")
+    pkg = pacdb.Package.from_file(fileobj=archive)
+    assert pkg.db is None
+    assert pkg.name == "stream-pkg"
+    assert pkg.version == pacdb.Version("1.0-1")
+
+    with pytest.raises(ValueError, match="must not be None"):
+        pacdb.Package.from_file()
+
+
+def test_compute_rdepends_other_fields_and_invalid_attr() -> None:
+    buf = build_sync_db(
+        [
+            {"desc": {"NAME": ["base"], "VERSION": ["1.0-1"], "FILENAME": ["base"]}},
+            {
+                "desc": {"NAME": ["alt"], "VERSION": ["1.0-1"], "FILENAME": ["alt"]},
+                "depends": {"CONFLICTS": ["base"], "PROVIDES": ["base"], "REPLACES": ["base"]},
+            },
+        ]
+    )
+    db = pacdb.Database("test", fileobj=buf)
+    base = db.get_pkg("base")
+    assert base is not None
+    for attr in ("conflicts", "provides", "replaces"):
+        assert base.compute_rdepends(attr) == ["alt"]
+
+    with pytest.raises(AttributeError):
+        base.compute_rdepends("not_a_field")

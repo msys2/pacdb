@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import pacdb
 from builders import build_sync_db
 
@@ -125,3 +127,11 @@ def test_version_misc_behavior() -> None:
     assert v1 == "1:1.2-3"
     assert hash(v1) == hash(pacdb.Version("1:1.2-3"))
     assert v1 != object()
+    with pytest.raises(TypeError):
+        _ = v1 < 123
+    with pytest.raises(TypeError):
+        _ = v1 <= 123
+    with pytest.raises(TypeError):
+        _ = v1 > 123
+    with pytest.raises(TypeError):
+        _ = v1 >= 123
