@@ -90,8 +90,7 @@ possibly-unresolved-reference = "warn"
 
 [tool.uv]
 required-version = ">=0.13.0"
-# enable later, zstandard is fresh on 3.15
-# exclude-newer = "7 days"
+exclude-newer = "7 days"
 
 [[tool.uv.index]]
 name = "testpypi"
