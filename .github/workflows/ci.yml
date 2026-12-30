@@ -16,7 +16,6 @@ permissions:
 jobs:
   build:
     name: Build
-    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout branch
@@ -32,7 +31,6 @@ jobs:
 
   tests:
     name: Tests
-    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout branch
@@ -48,7 +46,6 @@ jobs:
 
   format:
     name: Format
-    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout branch
@@ -64,7 +61,6 @@ jobs:
 
   lint:
     name: Lint
-    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout branch
@@ -80,7 +76,6 @@ jobs:
 
   typecheck:
     name: Typecheck
-    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout branch
@@ -96,7 +91,6 @@ jobs:
 
   prek:
     name: Prek
-    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout branch
