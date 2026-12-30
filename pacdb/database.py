@@ -88,6 +88,9 @@ class Database:
     def __iter__(self) -> Iterator[Package]:
         return (Package(self, entry) for entry in self.byname.values())
 
+    def __len__(self) -> int:
+        return len(self.byname)
+
     def __contains__(self, pkg_or_name: str | Package) -> bool:
         if isinstance(pkg_or_name, Package):
             return pkg_or_name.name in self.byname
